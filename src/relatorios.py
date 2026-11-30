@@ -2,7 +2,9 @@
 """Módulo de geração de mensagens HTML, gráficos estatísticos e simulações em PDF."""
 
 import base64
+from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from email.utils import make_msgid
 from pathlib import Path
 
@@ -10,12 +12,14 @@ import pandas as pd
 import plotly.colors as pc
 import plotly.graph_objects as go
 from jinja2 import Environment, FileSystemLoader, Template
+from playwright.sync_api import Browser, sync_playwright
 from plotly.subplots import make_subplots
-from playwright.sync_api import sync_playwright
-from premailer import transform
+from premailer import Premailer
 
 from configuracao import registrar_log
 from processamento import converter_notacao_europeia
+
+_PREMAILER_TRANSFORMER = Premailer()
 
 
 # ==============================================================================
@@ -27,7 +31,8 @@ __all__ = [
     "construir_html_email",
     "construir_grafico_evol_vendas",
     "construir_grafico_anual_lojas",
-    "_renderizar_pdf_playwright",
+    "_pagina_para_pdf",
+    "iniciar_renderizador_pdf",
     "gerar_pdf_do_email",
 ]
 
@@ -134,7 +139,7 @@ def construir_html_email(
             nome_remetente=nome_remetente,
             **dados_extras,
         )
-        html_corpo = transform(html_corpo)
+        html_corpo = _PREMAILER_TRANSFORMER.transform(html_corpo)
 
         dic_mapa_cids = {}
         for cid_original in (lst_cids_imagens or []):
@@ -269,18 +274,19 @@ def construir_grafico_anual_lojas(df_lojas_ano: pd.DataFrame, caminho_grafico: P
         return None
 
 
-def _renderizar_pdf_playwright(msg_loja: bool, html_para_pdf: str, caminho_pdf: Path) -> None:
-    """Converte o HTML recebido em PDF usando Chromium headless e o grava localmente.
+def _pagina_para_pdf(browser: Browser, msg_loja: bool, html_para_pdf: str, caminho_pdf: Path) -> None:
+    """Abre uma aba no navegador já ativo, converte o HTML em PDF e fecha apenas a aba.
 
     Args:
+        browser (Browser): Instância ativa do Chromium no Playwright.
         msg_loja (bool): Sinalizador de mensagem enviada às lojas (ajusta para página única).
         html_para_pdf (str): HTML completo do corpo do e-mail com imagens em Base64.
         caminho_pdf (Path): Caminho completo do arquivo PDF a ser gerado.
     """
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page(viewport={"width": 750, "height": 800})
-        page.set_content(html_para_pdf, wait_until="networkidle")
+    page = browser.new_page(viewport={"width": 750, "height": 800})
+    try:
+        # 'load' é instantâneo para HTML/Base64 em memória (evita espera de 500ms do 'networkidle')
+        page.set_content(html_para_pdf, wait_until="load")
 
         altura_conteudo = page.evaluate("document.documentElement.scrollHeight")
         altura_maxima_a4 = 1060
@@ -299,26 +305,69 @@ def _renderizar_pdf_playwright(msg_loja: bool, html_para_pdf: str, caminho_pdf: 
             scale=escala,
             margin=margem,
         )
-        browser.close()
+    finally:
+        page.close()
+
+
+@contextmanager
+def iniciar_renderizador_pdf(ativar: bool, eh_notebook: bool) -> Generator[Callable[[bool, str, Path], None] | None]:
+    """Gerencia o ciclo de vida de uma única instância do Chromium para gerar todos os PDFs.
+
+    Args:
+        ativar (bool): Indica se a geração de PDFs está habilitada.
+        eh_notebook (bool): Indica se a execução ocorre em ambiente Jupyter Notebook.
+
+    Yields:
+        Callable[[bool, str, Path], None] | None: Função pronta para renderizar PDFs,
+            ou None se a geração estiver desativada.
+    """
+    if not ativar:
+        yield None
+        return
+
+    if eh_notebook:
+        # No Jupyter, mantém uma única thread dedicada para toda a sessão do Playwright
+        executor = ThreadPoolExecutor(max_workers=1)
+        pw = executor.submit(sync_playwright().start).result()
+        browser = executor.submit(pw.chromium.launch, headless=True).result()
+        try:
+            def renderizar(msg_loja: bool, html_para_pdf: str, caminho_pdf: Path) -> None:
+                executor.submit(_pagina_para_pdf, browser, msg_loja, html_para_pdf, caminho_pdf).result()
+
+            yield renderizar
+        finally:
+            executor.submit(browser.close).result()
+            executor.submit(pw.stop).result()
+            executor.shutdown(wait=True)
+    else:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                def renderizar(msg_loja: bool, html_para_pdf: str, caminho_pdf: Path) -> None:
+                    _pagina_para_pdf(browser, msg_loja, html_para_pdf, caminho_pdf)
+
+                yield renderizar
+            finally:
+                browser.close()
 
 
 def gerar_pdf_do_email(
+    renderizador_pdf: Callable[[bool, str, Path], None],
     msg_loja: bool,
     html_email: str,
     dic_imagens_embutidas: dict[str, bytes],
-    eh_notebook: bool,
     caminho_pdf: Path,
     exibir_prints: bool,
     nome_anexo: str,
     bytes_anexo: bytes,
 ) -> None:
-    """Simula o HTML do e-mail em arquivo PDF, suportando gráficos embutidos e cartão visual de anexo.
+    """Simula o HTML do e-mail em arquivo PDF usando uma instância reutilizável do navegador.
 
     Args:
+        renderizador_pdf (Callable[[bool, str, Path], None]): Função de renderização ativa.
         msg_loja (bool): Sinalizador de mensagem enviada às lojas.
         html_email (str): HTML do corpo do e-mail.
         dic_imagens_embutidas (dict[str, bytes]): Dicionário mapeando {cid_sem_colchetes: img_bytes}.
-        eh_notebook (bool): Sinalizador de execução em ambiente Jupyter Notebook.
         caminho_pdf (Path): Caminho completo do arquivo PDF a ser gerado.
         exibir_prints (bool): Sinalizador para exibição ou não das mensagens informativas.
         nome_anexo (str): Nome do arquivo anexado para exibição visual no PDF.
@@ -347,11 +396,6 @@ def gerar_pdf_do_email(
             )
             html_para_pdf = html_para_pdf.replace("</body>", f"{bloco_anexo_html}\n</body>")
 
-        if eh_notebook:
-            with ThreadPoolExecutor(max_workers=1) as executor:
-                futuro = executor.submit(_renderizar_pdf_playwright, msg_loja, html_para_pdf, caminho_pdf)
-                futuro.result()
-        else:
-            _renderizar_pdf_playwright(msg_loja, html_para_pdf, caminho_pdf)
+        renderizador_pdf(msg_loja, html_para_pdf, caminho_pdf)
     except Exception as erro:
         registrar_log(f"Falha ao gerar PDF {caminho_pdf.name}: {erro}", "ERROR", exibir_prints)

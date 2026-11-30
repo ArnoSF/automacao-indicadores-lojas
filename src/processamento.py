@@ -1,6 +1,7 @@
 """Módulo de tratamento de dados, formatação de planilhas Excel e apuração de metas."""
 
 import gc
+import io
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -8,6 +9,7 @@ from typing import Any
 import pandas as pd
 from openpyxl.styles import Alignment, Font
 from openpyxl.worksheet.worksheet import Worksheet
+from openpyxl.utils import get_column_letter
 
 from configuracao import registrar_log
 from modelos import BasesProcessadas, MetasConsolidadas
@@ -83,9 +85,8 @@ def _formatar_aba_excel(
 
     for col_idx, col_nome in enumerate(df.columns, start=1):
         if col_nome in formatos_colunas:
-            mascara = formatos_colunas[col_nome]
-            for row in range(2, len(df) + 2):
-                ws.cell(row=row, column=col_idx).number_format = mascara
+            letra_col = get_column_letter(col_idx)
+            ws.column_dimensions[letra_col].number_format = formatos_colunas[col_nome]
         elif col_nome in colunas_semaforo:
             for row in range(2, len(df) + 2):
                 celula = ws.cell(row=row, column=col_idx)
@@ -100,6 +101,7 @@ def preparar_bases_processadas(
     caminho_planilhas: Path,
     destinatario_teste: str | None,
     data_ontem: pd.Timestamp,
+    manter_planilhas: bool,
 ) -> BasesProcessadas | None:
     """Valida os arquivos de entrada, ajusta datas e gera as planilhas individuais das lojas.
 
@@ -108,6 +110,7 @@ def preparar_bases_processadas(
         caminho_planilhas (Path): Diretório de saída para as planilhas processadas das lojas.
         destinatario_teste (str | None): E-mail destinatário para preenchimento de linhas vazias em testes.
         data_ontem (pd.Timestamp): Data de referência do dia anterior ao atual.
+        manter_planilhas (bool): Indica se as planilhas geradas devem ser salvas em disco.
 
     Returns:
         BasesProcessadas | None: Objeto nomeado contendo os atributos:
@@ -115,7 +118,10 @@ def preparar_bases_processadas(
             - df_emails (pd.DataFrame): Tabela de e-mails com destinatários vazios preenchidos.
             - df_metas_lojas (pd.DataFrame): Tabela de metas das lojas com valores monetários convertidos.
             - df_vendas (pd.DataFrame): Tabela de vendas filtrada para os últimos 365 dias.
-            - dic_planilhas_lojas (dict[int, Path]): Dicionário mapeando o ID de cada loja ao caminho da planilha.
+            - dic_planilhas_lojas (dict[int, tuple[str, bytes]]): Dicionário mapeando o ID de cada loja
+                a uma tupla contendo (nome_arquivo, bytes_excel).
+            - dic_mensal_lojas (dict[int, pd.DataFrame]): Dicionário mapeando o ID de cada loja
+                ao DataFrame mensal de vendas.
             Retorna None em caso de erro ou ausência de arquivos obrigatórios.
     """
     try:
@@ -124,7 +130,8 @@ def preparar_bases_processadas(
             registrar_log(f'Diretório "data/raw" ("{caminho_raw}") não encontrado!', "CRITICAL")
             return None
 
-        caminho_planilhas.mkdir(parents=True, exist_ok=True)
+        if manter_planilhas:
+            caminho_planilhas.mkdir(parents=True, exist_ok=True)
 
         caminho_emails = caminho_raw / "Emails.xlsx"
         if not caminho_emails.is_file():
@@ -167,7 +174,8 @@ def preparar_bases_processadas(
         df_vendas = df_vendas[df_vendas["Data"] >= data_corte_anual]
 
         data_ontem_str_amd = data_ontem.strftime("%Y-%m-%d")
-        dic_planilhas_lojas: dict[int, Path] = {}
+        dic_planilhas_lojas: dict[int, tuple[str, bytes]] = {}
+        dic_mensal_lojas: dict[int, pd.DataFrame] = {}
 
         formatos_diario = {
             "Data": "dd/mm/yyyy",
@@ -182,12 +190,8 @@ def preparar_bases_processadas(
         }
 
         for id_loja, df_loja_dia in df_vendas.groupby("ID Loja"):
-            caminho_proc_loja = caminho_planilhas / f"Loja_{id_loja}"
-            caminho_proc_loja.mkdir(exist_ok=True)
-            caminho_arq_loja = caminho_proc_loja / f"{data_ontem_str_amd}_Vendas_Loja_{id_loja}.xlsx"
-
+            nome_arq_loja = f"{data_ontem_str_amd}_Vendas_Loja_{id_loja}.xlsx"
             df_loja_dia = df_loja_dia.drop(columns=["ID Loja"])
-            dic_planilhas_lojas[id_loja] = caminho_arq_loja
 
             df_loja_mes = (
                 df_loja_dia.groupby(df_loja_dia["Data"].dt.to_period("M"))[["Quantidade", "Valor Final"]]
@@ -196,12 +200,22 @@ def preparar_bases_processadas(
                 .rename(columns={"Data": "Mês"})
             )
             df_loja_mes["Mês"] = df_loja_mes["Mês"].dt.to_timestamp()
+            dic_mensal_lojas[id_loja] = df_loja_mes
 
-            with pd.ExcelWriter(caminho_arq_loja, engine="openpyxl", datetime_format="mm/yyyy") as writer:
+            buffer = io.BytesIO()
+            with pd.ExcelWriter(buffer, engine="openpyxl", datetime_format="mm/yyyy") as writer:
                 df_loja_dia.to_excel(writer, sheet_name="Diário", index=False)
                 df_loja_mes.to_excel(writer, sheet_name="Mensal", index=False)
                 _formatar_aba_excel(writer.sheets["Diário"], df_loja_dia, formatos_colunas=formatos_diario)
                 _formatar_aba_excel(writer.sheets["Mensal"], df_loja_mes, formatos_colunas=formatos_mensal)
+
+            bytes_excel = buffer.getvalue()
+            dic_planilhas_lojas[id_loja] = (nome_arq_loja, bytes_excel)
+
+            if manter_planilhas:
+                caminho_proc_loja = caminho_planilhas / f"Loja_{id_loja}"
+                caminho_proc_loja.mkdir(exist_ok=True)
+                (caminho_proc_loja / nome_arq_loja).write_bytes(bytes_excel)
 
         return BasesProcessadas(
             caminho_raw=caminho_raw,
@@ -209,6 +223,7 @@ def preparar_bases_processadas(
             df_metas_lojas=df_metas_lojas,
             df_vendas=df_vendas.drop(columns=["Código Venda", "Valor Unitário"]),
             dic_planilhas_lojas=dic_planilhas_lojas,
+            dic_mensal_lojas=dic_mensal_lojas,
         )
     except Exception as erro:
         registrar_log(f"Erro na preparação das bases processadas: {erro}!", "CRITICAL")

@@ -38,7 +38,8 @@ class BasesProcessadas(NamedTuple):
     df_emails: pd.DataFrame
     df_metas_lojas: pd.DataFrame
     df_vendas: pd.DataFrame
-    dic_planilhas_lojas: dict[int, Path]
+    dic_planilhas_lojas: dict[int, tuple[str, bytes]]
+    dic_mensal_lojas: dict[int, pd.DataFrame]
 
 
 class MetasConsolidadas(NamedTuple):

@@ -2,6 +2,9 @@
 
 import io
 import smtplib
+
+from collections.abc import Callable
+
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -107,20 +110,17 @@ def _converter_df_bytes(dic_abas: dict[str, pd.DataFrame]) -> bytes:
 
 
 def enviar_email(
-    servidor_email: smtplib.SMTP,
-    assunto: str,
-    remetente: str,
-    destinatario: str,
-    html_corpo: str,
-    dic_imagens_embutidas: dict[str, bytes],
-    caminho_planilha: Path | None,
-    bytes_anexo: bytes,
-    nome_anexo: str,
-    manter_planilhas: bool,
-    exibir_prints: bool,
-    id_log: str,
-) -> bool:
-    """Envia e-mails com corpo HTML, imagens embutidas e planilha Excel em anexo.
+        servidor_email: smtplib.SMTP, 
+        assunto: str, 
+        remetente: str, 
+        destinatario: str, 
+        html_corpo: str, 
+        dic_imagens_embutidas: dict[str, bytes], 
+        bytes_anexo: bytes, 
+        nome_anexo: str, 
+        exibir_prints: bool, 
+        id_log: str,) -> bool:
+    """Empacota o corpo HTML, as imagens embutidas e o anexo Excel, enviando o e-mail via SMTP.
 
     Args:
         servidor_email (smtplib.SMTP): Servidor de e-mail a ser utilizado para o envio da mensagem.
@@ -129,42 +129,38 @@ def enviar_email(
         destinatario (str): Endereço de e-mail do destinatário da mensagem.
         html_corpo (str): HTML do corpo da mensagem.
         dic_imagens_embutidas (dict[str, bytes]): Dicionário mapeando {cid_com_colchetes: img_bytes}.
-        caminho_planilha (Path | None): Caminho da planilha de loja a ser removida, se configurado.
-        bytes_anexo (bytes): Arquivo em bytes para ser anexado na mensagem.
+        bytes_anexo (bytes): Arquivo em bytes para ser anexada na mensagem.
         nome_anexo (str): Nome do arquivo que será anexado na mensagem.
-        manter_planilhas (bool): Indicador de manutenção da planilha em armazenamento local.
-        exibir_prints (bool): Indicador para exibição de mensagens informativas durante a execução.
+        exibir_prints (bool): Indicador para exibição ou não de mensagens informativas durante a execução.
         id_log (str): Texto identificador a ser registrado no arquivo de log em caso de erro.
 
     Returns:
         bool: Sucesso ou não da operação.
     """
     try:
+        # Monta o pacote da mensagem (MIMEMultipart)
         msg = EmailMessage()
         msg["Subject"] = assunto
         msg["From"] = remetente
         msg["To"] = destinatario
-
+        
+        #  Define texto cru e HTML do corpo da mensagem
         msg.set_content("Seu leitor de e-mail não suporta visualização em HTML.")
         msg.add_alternative(html_corpo, subtype="html")
-
+        
+        # Percorre todos os gráficos informados (1 para lojas, 2 para diretoria) e embute no corpo da mensagem
         for cid_com_colch, img_bytes in dic_imagens_embutidas.items():
-            msg.get_payload()[1].add_related(img_bytes, maintype="image", subtype="png", cid=cid_com_colch)
-
-        msg.add_attachment(
-            bytes_anexo,
-            maintype="application",
-            subtype="vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            filename=nome_anexo,
-        )
-
-        if caminho_planilha and not manter_planilhas:
-            caminho_planilha.unlink(missing_ok=True)
-
+            msg.get_payload()[1].add_related(img_bytes, maintype="image", subtype="png", cid = cid_com_colch)
+        
+        # Coloca o anexo na mensagem
+        msg.add_attachment(bytes_anexo, maintype="application", subtype="vnd.openxmlformats-officedocument.spreadsheetml.sheet", filename=nome_anexo)
+        
+        # Envia a mensagem
         servidor_email.send_message(msg)
         registrar_log(f"E-mail para {id_log} enviado com sucesso!", "INFO", exibir_prints)
-
+        
         return True
+    
     except Exception as erro:
         registrar_log(f"Falha ao enviar e-mail para {id_log}: {erro}", "CRITICAL")
         return False
@@ -178,13 +174,11 @@ def _processar_pdf_e_enviar_email(
     dic_mapa_cids: dict[str, str],
     dic_imagens_originais: dict[str, bytes],
     caminho_pdf: Path | None,
-    eh_notebook: bool,
+    renderizador_pdf: Callable[[bool, str, Path], None] | None,
     msg_loja: bool,
-    caminho_planilha: Path | None,
     bytes_anexo: bytes,
     nome_anexo_email: str,
     nome_anexo_pdf: str,
-    manter_planilhas: bool,
     exibir_prints: bool,
     id_log: str,
 ) -> bool:
@@ -198,13 +192,11 @@ def _processar_pdf_e_enviar_email(
         dic_mapa_cids (dict[str, str]): Mapeamento {cid_original: cid_sem_colchetes}.
         dic_imagens_originais (dict[str, bytes]): Mapeamento {cid_original: img_bytes}.
         caminho_pdf (Path | None): Caminho para salvar o PDF de simulação, ou None.
-        eh_notebook (bool): Indicador de ambiente Jupyter Notebook.
+        renderizador_pdf (Callable[[bool, str, Path], None] | None): Função de renderização de PDF ativa, ou None.
         msg_loja (bool): Indica se o layout do PDF deve ser ajustado para loja.
-        caminho_planilha (Path | None): Caminho físico da planilha da loja, se houver.
         bytes_anexo (bytes): Conteúdo binário do anexo Excel.
         nome_anexo_email (str): Nome do anexo enviado no e-mail.
         nome_anexo_pdf (str): Nome do anexo exibido no cartão visual do PDF.
-        manter_planilhas (bool): Indica se a planilha física deve ser mantida após o envio.
         exibir_prints (bool): Indica se mensagens informativas devem ser exibidas.
         id_log (str): Identificador para registro de log.
 
@@ -214,12 +206,12 @@ def _processar_pdf_e_enviar_email(
     dic_cids_sem_colch = {dic_mapa_cids[chave]: img_bytes for chave, img_bytes in dic_imagens_originais.items()}
     dic_cids_com_colch = {f"<{dic_mapa_cids[chave]}>": img_bytes for chave, img_bytes in dic_imagens_originais.items()}
 
-    if caminho_pdf:
+    if caminho_pdf and renderizador_pdf:
         gerar_pdf_do_email(
+            renderizador_pdf=renderizador_pdf,
             msg_loja=msg_loja,
             html_email=html_corpo,
             dic_imagens_embutidas=dic_cids_sem_colch,
-            eh_notebook=eh_notebook,
             caminho_pdf=caminho_pdf,
             exibir_prints=exibir_prints,
             nome_anexo=nome_anexo_pdf,
@@ -233,10 +225,8 @@ def _processar_pdf_e_enviar_email(
         destinatario=destinatario,
         html_corpo=html_corpo,
         dic_imagens_embutidas=dic_cids_com_colch,
-        caminho_planilha=caminho_planilha,
         bytes_anexo=bytes_anexo,
         nome_anexo=nome_anexo_email,
-        manter_planilhas=manter_planilhas,
         exibir_prints=exibir_prints,
         id_log=id_log,
     )
@@ -305,12 +295,12 @@ def enviar_emails_lojas(
     data_ontem_str_dma: str,
     data_ontem_str_amd: str,
     template_compilado: Template,
-    dic_planilhas_lojas: dict[int, Path],
+    dic_planilhas_lojas: dict[int, tuple[str, bytes]],
+    dic_mensal_lojas: dict[int, pd.DataFrame],
     caminho_graficos: Path | None,
     caminho_pdfs: Path | None,
-    eh_notebook: bool,
+    renderizador_pdf: Callable[[bool, str, Path], None] | None,
     exibir_prints: bool,
-    manter_planilhas: bool,
 ) -> bool:
     """Envia e-mails individuais às lojas com desempenho diário/anual, gráfico mensal e planilha de vendas.
 
@@ -323,26 +313,26 @@ def enviar_emails_lojas(
         data_ontem_str_dma (str): Data do dia anterior em formato dd/mm/aaaa.
         data_ontem_str_amd (str): Data do dia anterior em formato aaaa-mm-dd.
         template_compilado (Template): Template HTML compilado das lojas.
-        dic_planilhas_lojas (dict[int, Path]): Dicionário mapeando ID da loja ao caminho da sua planilha.
+        dic_planilhas_lojas (dict[int, tuple[str, bytes]]): Dicionário mapeando ID da loja a (nome_arquivo, bytes_excel).
+        dic_mensal_lojas (dict[int, pd.DataFrame]): Dicionário mapeando ID da loja ao DataFrame mensal de vendas.
         caminho_graficos (Path | None): Diretório para salvar imagens dos gráficos ou None.
         caminho_pdfs (Path | None): Diretório para salvar PDFs de simulação ou None.
-        eh_notebook (bool): Indicador de ambiente Jupyter Notebook.
+        renderizador_pdf (Callable[[bool, str, Path], None] | None): Função de renderização de PDF ativa, ou None.
         exibir_prints (bool): Indicador de exibição de mensagens informativas.
-        manter_planilhas (bool): Indicador de manutenção das planilhas em disco após o envio.
 
     Returns:
         bool: Sucesso ou falha no envio para todas as lojas.
     """
     try:
         df_lojas_geral = df_vendas_consolidadas_lojas.join(df_lojas[["Loja", "Gerente", "E-mail"]])
-
+        
         for id_loja, colunas in df_lojas_geral.iterrows():
             id_log = f"loja {id_loja}"
             loja_id_nome = f"{id_loja} - {colunas['Loja']}"
             registrar_log(f"Processando e-mail da loja: {loja_id_nome}", "INFO", exibir_prints)
 
-            caminho_planilha_loja = dic_planilhas_lojas[id_loja]
-            df_mensal_loja = pd.read_excel(caminho_planilha_loja, sheet_name="Mensal")
+            nome_anexo_loja, bytes_planilha = dic_planilhas_lojas[id_loja]
+            df_mensal_loja = dic_mensal_lojas[id_loja]
 
             html_loja, dic_cids_loja = construir_html_email(
                 nome_remetente=nome_remetente,
@@ -374,7 +364,6 @@ def enviar_emails_lojas(
             if not img_bytes:
                 return False
 
-            bytes_planilha = caminho_planilha_loja.read_bytes()
             caminho_pdf_loja = (
                 caminho_pdfs / f"{data_ontem_str_amd} - OnePage - Loja {loja_id_nome}.pdf"
                 if caminho_pdfs
@@ -389,13 +378,11 @@ def enviar_emails_lojas(
                 dic_mapa_cids=dic_cids_loja,
                 dic_imagens_originais={"grafico_vendas": img_bytes},
                 caminho_pdf=caminho_pdf_loja,
-                eh_notebook=eh_notebook,
+                renderizador_pdf=renderizador_pdf,
                 msg_loja=True,
-                caminho_planilha=caminho_planilha_loja,
                 bytes_anexo=bytes_planilha,
-                nome_anexo_email=caminho_planilha_loja.name,
-                nome_anexo_pdf=caminho_planilha_loja.name,
-                manter_planilhas=manter_planilhas,
+                nome_anexo_email=nome_anexo_loja,
+                nome_anexo_pdf=nome_anexo_loja,
                 exibir_prints=exibir_prints,
                 id_log=id_log,
             ):
@@ -421,7 +408,7 @@ def enviar_email_diretoria(
     template_compilado: Template,
     caminho_graficos: Path | None,
     caminho_pdfs: Path | None,
-    eh_notebook: bool,
+    renderizador_pdf: Callable[[bool, str, Path], None] | None,
     dic_nomes_lojas: dict[int, str],
     exibir_prints: bool,
 ) -> bool:
@@ -441,7 +428,7 @@ def enviar_email_diretoria(
         template_compilado (Template): Template HTML compilado da diretoria.
         caminho_graficos (Path | None): Diretório para salvar imagens dos gráficos ou None.
         caminho_pdfs (Path | None): Diretório para salvar PDFs de simulação ou None.
-        eh_notebook (bool): Indicador de ambiente Jupyter Notebook.
+        renderizador_pdf (Callable[[bool, str, Path], None] | None): Função de renderização de PDF ativa, ou None.
         dic_nomes_lojas (dict[int, str]): Dicionário de nomes das lojas.
         exibir_prints (bool): Indicador de exibição de mensagens informativas.
 
@@ -540,13 +527,11 @@ def enviar_email_diretoria(
                 "grafico_anual_lojas": img_bytes_anual_lojas,
             },
             caminho_pdf=caminho_pdf_diretoria,
-            eh_notebook=eh_notebook,
+            renderizador_pdf=renderizador_pdf,
             msg_loja=False,
-            caminho_planilha=None,
             bytes_anexo=bytes_df_rede,
             nome_anexo_email=f"{data_ontem_str_amd} - Ranking_Vendas_Lojas.xlsx",
             nome_anexo_pdf="Ranking_Vendas_Lojas.xlsx",
-            manter_planilhas=True,
             exibir_prints=exibir_prints,
             id_log=id_log,
         )

@@ -42,10 +42,10 @@ from processamento import (
     preparar_bases_processadas,
     unificar_dados_lojas,
 )
-from relatorios import configurar_ambiente_jinja
+from relatorios import configurar_ambiente_jinja, iniciar_renderizador_pdf
 
 
-def main() -> None:
+def main():
     """Coordena todo o fluxo de processamento de dados, geração de relatórios e envio de e-mails."""
     agora = pd.Timestamp.now()
     data_hoje = agora.normalize()
@@ -59,7 +59,7 @@ def main() -> None:
     eh_notebook, caminho_raiz = identificar_ambiente()
     if not caminho_raiz:
         return
-
+    
     config = carregar_configuracoes(eh_notebook, caminho_raiz)
     exibir_prints = config["outputs"]["exibir_prints_acompanhamento"]
     manter_planilhas = config["outputs"]["manter_planilhas"]
@@ -83,7 +83,7 @@ def main() -> None:
         return
 
     registrar_log("Preparação das bases de dados", "INFO", exibir_prints)
-    bases = preparar_bases_processadas(caminho_raiz, caminho_planilhas, credenciais.destinatario_teste, data_ontem)
+    bases = preparar_bases_processadas(caminho_raiz, caminho_planilhas, credenciais.destinatario_teste, data_ontem, manter_planilhas)
     if not bases:
         return
 
@@ -120,45 +120,46 @@ def main() -> None:
         caminho_pdfs.mkdir(parents=True, exist_ok=True)
 
     try:
-        registrar_log("Envio de e-mails às lojas", "INFO", exibir_prints)
-        sucesso_lojas = enviar_emails_lojas(
-            servidor_email=servidor_email,
-            nome_remetente=credenciais.nome_remetente,
-            df_lojas=df_lojas,
-            dic_metas=metas.dic_metas_lojas,
-            df_vendas_consolidadas_lojas=metas.df_vendas_lojas,
-            data_ontem_str_dma=data_ontem_str_dma,
-            data_ontem_str_amd=data_ontem_str_amd,
-            template_compilado=env_jinja.get_template(nome_template_lojas),
-            dic_planilhas_lojas=bases.dic_planilhas_lojas,
-            caminho_graficos=caminho_graficos,
-            caminho_pdfs=caminho_pdfs,
-            eh_notebook=eh_notebook,
-            exibir_prints=exibir_prints,
-            manter_planilhas=manter_planilhas,
-        )
-        if not sucesso_lojas:
-            return
+        with iniciar_renderizador_pdf(gerar_pdfs, eh_notebook) as renderizador_pdf:
+            registrar_log("Envio de e-mails às lojas", "INFO", exibir_prints)
+            sucesso_lojas = enviar_emails_lojas(
+                servidor_email=servidor_email,
+                nome_remetente=credenciais.nome_remetente,
+                df_lojas=df_lojas,
+                dic_metas=metas.dic_metas_lojas,
+                df_vendas_consolidadas_lojas=metas.df_vendas_lojas,
+                data_ontem_str_dma=data_ontem_str_dma,
+                data_ontem_str_amd=data_ontem_str_amd,
+                template_compilado=env_jinja.get_template(nome_template_lojas),
+                dic_planilhas_lojas=bases.dic_planilhas_lojas,
+                dic_mensal_lojas=bases.dic_mensal_lojas,
+                caminho_graficos=caminho_graficos,
+                caminho_pdfs=caminho_pdfs,
+                renderizador_pdf=renderizador_pdf,
+                exibir_prints=exibir_prints,
+            )
+            if not sucesso_lojas:
+                return
 
-        registrar_log("Envio de e-mail à diretoria com rankings das lojas", "INFO", exibir_prints)
-        enviar_email_diretoria(
-            servidor_email=servidor_email,
-            nome_remetente=credenciais.nome_remetente,
-            df_vendas=bases.df_vendas,
-            dic_metas_lojas=metas.dic_metas_lojas,
-            dic_metas_rede=metas.dic_metas_rede,
-            df_vendas_consolidadas_lojas=metas.df_vendas_lojas,
-            df_vendas_consolidadas_rede=metas.df_vendas_rede,
-            email_diretoria=email_diretoria,
-            data_ontem_str_dma=data_ontem_str_dma,
-            data_ontem_str_amd=data_ontem_str_amd,
-            template_compilado=env_jinja.get_template(nome_template_diretoria),
-            caminho_graficos=caminho_graficos,
-            caminho_pdfs=caminho_pdfs,
-            eh_notebook=eh_notebook,
-            dic_nomes_lojas=dic_nomes_lojas,
-            exibir_prints=exibir_prints,
-        )
+            registrar_log("Envio de e-mail à diretoria com rankings das lojas", "INFO", exibir_prints)
+            enviar_email_diretoria(
+                servidor_email=servidor_email,
+                nome_remetente=credenciais.nome_remetente,
+                df_vendas=bases.df_vendas,
+                dic_metas_lojas=metas.dic_metas_lojas,
+                dic_metas_rede=metas.dic_metas_rede,
+                df_vendas_consolidadas_lojas=metas.df_vendas_lojas,
+                df_vendas_consolidadas_rede=metas.df_vendas_rede,
+                email_diretoria=email_diretoria,
+                data_ontem_str_dma=data_ontem_str_dma,
+                data_ontem_str_amd=data_ontem_str_amd,
+                template_compilado=env_jinja.get_template(nome_template_diretoria),
+                caminho_graficos=caminho_graficos,
+                caminho_pdfs=caminho_pdfs,
+                renderizador_pdf=renderizador_pdf,
+                dic_nomes_lojas=dic_nomes_lojas,
+                exibir_prints=exibir_prints,
+            )
     finally:
         registrar_log("Encerramento da conexão com o servidor de e-mail", "INFO", exibir_prints)
         desconectar_servidor_smtp(servidor_email, exibir_prints)

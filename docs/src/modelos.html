@@ -123,6 +123,9 @@
                         <li>
                                 <a class="variable" href="#BasesProcessadas.dic_planilhas_lojas">dic_planilhas_lojas</a>
                         </li>
+                        <li>
+                                <a class="variable" href="#BasesProcessadas.dic_mensal_lojas">dic_mensal_lojas</a>
+                        </li>
                 </ul>
 
             </li>
@@ -210,14 +213,15 @@
 </span><span id="L-38"><a href="#L-38"><span class="linenos">38</span></a>    <span class="n">df_emails</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
 </span><span id="L-39"><a href="#L-39"><span class="linenos">39</span></a>    <span class="n">df_metas_lojas</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
 </span><span id="L-40"><a href="#L-40"><span class="linenos">40</span></a>    <span class="n">df_vendas</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
-</span><span id="L-41"><a href="#L-41"><span class="linenos">41</span></a>    <span class="n">dic_planilhas_lojas</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Path</span><span class="p">]</span>
-</span><span id="L-42"><a href="#L-42"><span class="linenos">42</span></a>
+</span><span id="L-41"><a href="#L-41"><span class="linenos">41</span></a>    <span class="n">dic_planilhas_lojas</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]]</span>
+</span><span id="L-42"><a href="#L-42"><span class="linenos">42</span></a>    <span class="n">dic_mensal_lojas</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]</span>
 </span><span id="L-43"><a href="#L-43"><span class="linenos">43</span></a>
-</span><span id="L-44"><a href="#L-44"><span class="linenos">44</span></a><span class="k">class</span><span class="w"> </span><span class="nc">MetasConsolidadas</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
-</span><span id="L-45"><a href="#L-45"><span class="linenos">45</span></a>    <span class="n">dic_metas_lojas</span><span class="p">:</span> <span class="nb">dict</span>
-</span><span id="L-46"><a href="#L-46"><span class="linenos">46</span></a>    <span class="n">df_vendas_lojas</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
-</span><span id="L-47"><a href="#L-47"><span class="linenos">47</span></a>    <span class="n">dic_metas_rede</span><span class="p">:</span> <span class="nb">dict</span>
-</span><span id="L-48"><a href="#L-48"><span class="linenos">48</span></a>    <span class="n">df_vendas_rede</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
+</span><span id="L-44"><a href="#L-44"><span class="linenos">44</span></a>
+</span><span id="L-45"><a href="#L-45"><span class="linenos">45</span></a><span class="k">class</span><span class="w"> </span><span class="nc">MetasConsolidadas</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+</span><span id="L-46"><a href="#L-46"><span class="linenos">46</span></a>    <span class="n">dic_metas_lojas</span><span class="p">:</span> <span class="nb">dict</span>
+</span><span id="L-47"><a href="#L-47"><span class="linenos">47</span></a>    <span class="n">df_vendas_lojas</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
+</span><span id="L-48"><a href="#L-48"><span class="linenos">48</span></a>    <span class="n">dic_metas_rede</span><span class="p">:</span> <span class="nb">dict</span>
+</span><span id="L-49"><a href="#L-49"><span class="linenos">49</span></a>    <span class="n">df_vendas_rede</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
 </span></pre></div>
 
 
@@ -518,24 +522,25 @@
 </span><span id="BasesProcessadas-39"><a href="#BasesProcessadas-39"><span class="linenos">39</span></a>    <span class="n">df_emails</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
 </span><span id="BasesProcessadas-40"><a href="#BasesProcessadas-40"><span class="linenos">40</span></a>    <span class="n">df_metas_lojas</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
 </span><span id="BasesProcessadas-41"><a href="#BasesProcessadas-41"><span class="linenos">41</span></a>    <span class="n">df_vendas</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
-</span><span id="BasesProcessadas-42"><a href="#BasesProcessadas-42"><span class="linenos">42</span></a>    <span class="n">dic_planilhas_lojas</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Path</span><span class="p">]</span>
+</span><span id="BasesProcessadas-42"><a href="#BasesProcessadas-42"><span class="linenos">42</span></a>    <span class="n">dic_planilhas_lojas</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]]</span>
+</span><span id="BasesProcessadas-43"><a href="#BasesProcessadas-43"><span class="linenos">43</span></a>    <span class="n">dic_mensal_lojas</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]</span>
 </span></pre></div>
 
 
-            <div class="docstring"><p>BasesProcessadas(caminho_raw, df_emails, df_metas_lojas, df_vendas, dic_planilhas_lojas)</p>
+            <div class="docstring"><p>BasesProcessadas(caminho_raw, df_emails, df_metas_lojas, df_vendas, dic_planilhas_lojas, dic_mensal_lojas)</p>
 </div>
 
 
                             <div id="BasesProcessadas.__init__" class="classattr">
                                 <div class="attr function">
             
-        <span class="name">BasesProcessadas</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">caminho_raw</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span>,</span><span class="param">	<span class="n">df_emails</span><span class="p">:</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span>,</span><span class="param">	<span class="n">df_metas_lojas</span><span class="p">:</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span>,</span><span class="param">	<span class="n">df_vendas</span><span class="p">:</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span>,</span><span class="param">	<span class="n">dic_planilhas_lojas</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">]</span></span>)</span>
+        <span class="name">BasesProcessadas</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">caminho_raw</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span>,</span><span class="param">	<span class="n">df_emails</span><span class="p">:</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span>,</span><span class="param">	<span class="n">df_metas_lojas</span><span class="p">:</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span>,</span><span class="param">	<span class="n">df_vendas</span><span class="p">:</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span>,</span><span class="param">	<span class="n">dic_planilhas_lojas</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]]</span>,</span><span class="param">	<span class="n">dic_mensal_lojas</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]</span></span>)</span>
 
         
     </div>
     <a class="headerlink" href="#BasesProcessadas.__init__"></a>
     
-            <div class="docstring"><p>Create new instance of BasesProcessadas(caminho_raw, df_emails, df_metas_lojas, df_vendas, dic_planilhas_lojas)</p>
+            <div class="docstring"><p>Create new instance of BasesProcessadas(caminho_raw, df_emails, df_metas_lojas, df_vendas, dic_planilhas_lojas, dic_mensal_lojas)</p>
 </div>
 
 
@@ -594,13 +599,26 @@
                             </div>
                             <div id="BasesProcessadas.dic_planilhas_lojas" class="classattr">
                                 <div class="attr variable">
-            <span class="name">dic_planilhas_lojas</span><span class="annotation">: dict[int, pathlib.Path]</span>
+            <span class="name">dic_planilhas_lojas</span><span class="annotation">: dict[int, tuple[str, bytes]]</span>
 
         
     </div>
     <a class="headerlink" href="#BasesProcessadas.dic_planilhas_lojas"></a>
     
             <div class="docstring"><p>Alias for field number 4</p>
+</div>
+
+
+                            </div>
+                            <div id="BasesProcessadas.dic_mensal_lojas" class="classattr">
+                                <div class="attr variable">
+            <span class="name">dic_mensal_lojas</span><span class="annotation">: dict[int, pandas.DataFrame]</span>
+
+        
+    </div>
+    <a class="headerlink" href="#BasesProcessadas.dic_mensal_lojas"></a>
+    
+            <div class="docstring"><p>Alias for field number 5</p>
 </div>
 
 
@@ -617,11 +635,11 @@
 
     </div>
     <a class="headerlink" href="#MetasConsolidadas"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="MetasConsolidadas-45"><a href="#MetasConsolidadas-45"><span class="linenos">45</span></a><span class="k">class</span><span class="w"> </span><span class="nc">MetasConsolidadas</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
-</span><span id="MetasConsolidadas-46"><a href="#MetasConsolidadas-46"><span class="linenos">46</span></a>    <span class="n">dic_metas_lojas</span><span class="p">:</span> <span class="nb">dict</span>
-</span><span id="MetasConsolidadas-47"><a href="#MetasConsolidadas-47"><span class="linenos">47</span></a>    <span class="n">df_vendas_lojas</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
-</span><span id="MetasConsolidadas-48"><a href="#MetasConsolidadas-48"><span class="linenos">48</span></a>    <span class="n">dic_metas_rede</span><span class="p">:</span> <span class="nb">dict</span>
-</span><span id="MetasConsolidadas-49"><a href="#MetasConsolidadas-49"><span class="linenos">49</span></a>    <span class="n">df_vendas_rede</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="MetasConsolidadas-46"><a href="#MetasConsolidadas-46"><span class="linenos">46</span></a><span class="k">class</span><span class="w"> </span><span class="nc">MetasConsolidadas</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+</span><span id="MetasConsolidadas-47"><a href="#MetasConsolidadas-47"><span class="linenos">47</span></a>    <span class="n">dic_metas_lojas</span><span class="p">:</span> <span class="nb">dict</span>
+</span><span id="MetasConsolidadas-48"><a href="#MetasConsolidadas-48"><span class="linenos">48</span></a>    <span class="n">df_vendas_lojas</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
+</span><span id="MetasConsolidadas-49"><a href="#MetasConsolidadas-49"><span class="linenos">49</span></a>    <span class="n">dic_metas_rede</span><span class="p">:</span> <span class="nb">dict</span>
+</span><span id="MetasConsolidadas-50"><a href="#MetasConsolidadas-50"><span class="linenos">50</span></a>    <span class="n">df_vendas_rede</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
 </span></pre></div>
 
 
