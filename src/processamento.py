@@ -221,7 +221,7 @@ def preparar_bases_processadas(
             caminho_raw=caminho_raw,
             df_emails=df_emails,
             df_metas_lojas=df_metas_lojas,
-            df_vendas=df_vendas.drop(columns=["Código Venda", "Valor Unitário"]),
+            df_vendas=df_vendas.drop(columns=["Valor Unitário"]),
             dic_planilhas_lojas=dic_planilhas_lojas,
             dic_mensal_lojas=dic_mensal_lojas,
         )
@@ -241,15 +241,15 @@ def _calcular_metricas_periodo(df: pd.DataFrame, agrupador: str | Callable, sufi
     Returns:
         pd.DataFrame: Tabela com as métricas calculadas.
     """
-    df_resumo = df.groupby(agrupador).agg(
-        **{
+    df_resumo = df.groupby(agrupador).agg(**{
             f"Fat_{sufixo}": pd.NamedAgg(column="Valor Final", aggfunc="sum"),
             f"Prod_Div_{sufixo}": pd.NamedAgg(column="Produto", aggfunc="nunique"),
-            f"Qtd_{sufixo}": pd.NamedAgg(column="Quantidade", aggfunc="sum"),
+            f"Qtd_Vendas_{sufixo}": pd.NamedAgg(column="Código Venda", aggfunc="nunique")
         }
     )
-    df_resumo[f"Tic_Medio_{sufixo}"] = (df_resumo[f"Fat_{sufixo}"] / df_resumo[f"Qtd_{sufixo}"]).fillna(0)
-    return df_resumo.drop(columns=[f"Qtd_{sufixo}"])
+    df_resumo[f"Tic_Medio_{sufixo}"] = (df_resumo[f"Fat_{sufixo}"] / df_resumo[f"Qtd_Vendas_{sufixo}"]).fillna(0)
+    
+    return df_resumo.drop(columns=[f"Qtd_Vendas_{sufixo}"])
 
 
 def gerar_valores_consolidados(
