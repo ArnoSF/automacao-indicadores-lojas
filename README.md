@@ -9,9 +9,10 @@ Rotina automatizada em Python para consolidação de vendas, apuração de metas
 ## Destaques e Particularidades Técnicas
 
 - **Configuração Híbrida (`config.toml` + CLI):** Permite definir comportamentos padrão de saída e diretórios em arquivo estruturado (`tomllib`), com possibilidade de sobrescrita dinâmica via flags de linha de comando (`argparse`) para rotinas agendadas.
-- **Templates HTML com CSS _Inline_:** Utiliza **Jinja2** para composição dinâmica dos relatórios e **Premailer** para converter regras CSS em atributos _inline_, garantindo renderização fiel nos principais clientes de e-mail.
+- **Processamento em Memória (_Zero-Disk I/O_ Opcional):** Gera planilhas Excel (`io.BytesIO`) e mantém consolidações mensais diretamente em RAM ao longo do fluxo, eliminando releituras de disco e persistindo arquivos localmente apenas quando configurado.
+- **Templates HTML com CSS _Inline_:** Utiliza **Jinja2** para composição dinâmica dos relatórios e **Premailer** (em instância reutilizável) para converter regras CSS em atributos _inline_, garantindo renderização fiel nos principais clientes de e-mail.
 - **Gráficos Embutidos via CID (_Content-ID_):** Os gráficos gerados com **Plotly** são anexados ao payload MIME com identificadores únicos (`make_msgid`), evitando bloqueios de imagens externas pelos provedores de e-mail.
-- **Simulação Fiel em PDF:** Converte o corpo HTML de cada e-mail em arquivo PDF utilizando **Playwright** (Chromium _headless_), incluindo ajuste automático de escala para página única nas lojas e renderização de um cartão visual representando o arquivo Excel anexado.
+- **Simulação de E-mail em PDF com Sessão Reutilizável:** Converte o corpo HTML de cada e-mail em PDF utilizando uma única instância _headless_ do **Playwright** (Chromium) gerenciada via contexto (`@contextmanager`) — e isolada em _thread_ dedicada (`ThreadPoolExecutor`) no Jupyter Notebook —, com ajuste automático de escala para página única nas lojas.
 - **Indicadores Visuais a partir de Booleanos:** Converte regras lógicas de atingimento de metas em indicadores visuais intuitivos tanto no HTML (`🟢` / `🔴`) quanto nas abas formatadas do Excel (`⬤` estilizado via **OpenPyXL**).
 - **Auditoria e Rastreabilidade por Logs:** Registra todo o fluxo de execução, alertas e falhas críticas em arquivos diários (`logs/<aaaa-mm-dd>-log.txt`) utilizando o módulo nativo `logging`, facilitando o monitoramento em execuções agendadas.
 
@@ -199,12 +200,12 @@ python src/main.py
 
 Você pode sobrescrever temporariamente as opções do `config.toml` utilizando flags no terminal:
 
-| Flag                               | Descrição                                                                   |
-| :--------------------------------- | :---------------------------------------------------------------------------- |
-| `-s`, `--silencioso`           | Oculta os prints de acompanhamento no console (ideal para tarefas agendadas). |
-| `-m`, `--nao-manter-planilhas` | Remove as planilhas individuais das lojas do disco após o envio do e-mail.   |
-| `-g`, `--sem-graficos`         | Não grava os arquivos `.png` dos gráficos na pasta `reports/graficos/`. |
-| `-p`, `--sem-pdfs`             | Não gera os arquivos `.pdf` de simulação na pasta `reports/pdfs/`.     |
+| Flag                               | Descrição                                                                                     |
+| :--------------------------------- | :-------------------------------------------------------------------------------------------- |
+| `-s`, `--silencioso`           | Oculta os prints de acompanhamento no console (ideal para tarefas agendadas).       |
+| `-m`, `--nao-manter-planilhas` | Não salva as planilhas individuais das lojas em disco (mantém apenas em memória para anexo). |
+| `-g`, `--sem-graficos`         | Não grava os arquivos `.png` dos gráficos na pasta `reports/graficos/`.                   |
+| `-p`, `--sem-pdfs`             | Não gera os arquivos `.pdf` de simulação na pasta `reports/pdfs/`.                       |
 
 **Exemplo de execução silenciosa sem salvar PDFs locais:**
 
