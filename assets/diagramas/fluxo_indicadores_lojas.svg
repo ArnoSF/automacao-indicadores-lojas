@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1460" viewBox="0 0 1120 1460" role="img" aria-labelledby="title description">
+  <title id="title">Automação de Indicadores de Desempenho — Rede de Lojas</title>
+  <desc id="description">Diagrama do fluxo de ETL, cálculo de metas, geração de relatórios visuais e envio de e-mails para lojas e diretoria.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #172033; }
+      .title { font-size: 30px; font-weight: 700; }
+      .subtitle { font-size: 15px; fill: #526179; }
+      .heading { font-size: 17px; font-weight: 700; }
+      .body { font-size: 15px; fill: #35445c; }
+      .small { font-size: 13px; fill: #526179; }
+      .connector { fill: none; stroke: #64748b; stroke-width: 2.2; marker-end: url(#arrow); }
+      .card { stroke-width: 1.5; rx: 14; }
+    </style>
+  </defs>
+
+  <rect width="1120" height="1460" fill="#f5f7fb"/>
+  <text x="560" y="52" text-anchor="middle" class="title">Automação de Indicadores de Desempenho</text>
+  <text x="560" y="80" text-anchor="middle" class="subtitle">Fluxo diário de ETL, apuração de metas, relatórios visuais e disparo via SMTP (OnePage)</text>
+
+  <rect x="480" y="105" width="160" height="48" rx="24" fill="#e2e8f0" stroke="#94a3b8" class="card"/>
+  <text x="560" y="136" text-anchor="middle" class="heading">Início</text>
+
+  <path d="M560 153 V175" class="connector"/>
+  <rect x="280" y="180" width="560" height="105" fill="#eaf0ff" stroke="#8ba5e8" class="card"/>
+  <text x="560" y="212" text-anchor="middle" class="heading">1. Preparar ambiente e credenciais</text>
+  <text x="560" y="239" text-anchor="middle" class="body">Detectar ambiente (Notebook/CLI), carregar config.toml e abrir log diário</text>
+  <text x="560" y="262" text-anchor="middle" class="small">Ler e validar credenciais SMTP e destinatário de teste em .env</text>
+
+  <path d="M560 285 V310" class="connector"/>
+  <rect x="280" y="315" width="560" height="105" fill="#ffffff" stroke="#cbd5e1" class="card"/>
+  <text x="560" y="348" text-anchor="middle" class="heading">2. Extração e janela móvel (ETL)</text>
+  <text x="560" y="375" text-anchor="middle" class="body">Ler Vendas.xlsx, Metas.csv, Emails.xlsx e Lojas.csv</text>
+  <text x="560" y="398" text-anchor="middle" class="small">Alinhar datas até D-1, filtrar últimos 365 dias e gerar planilhas em RAM</text>
+
+  <path d="M560 420 V445" class="connector"/>
+  <rect x="280" y="450" width="560" height="105" fill="#ffffff" stroke="#cbd5e1" class="card"/>
+  <text x="560" y="483" text-anchor="middle" class="heading">3. Consolidar indicadores e metas</text>
+  <text x="560" y="510" text-anchor="middle" class="body">Calcular faturamento, diversidade de produtos e ticket médio (D-1 e Anual)</text>
+  <text x="560" y="533" text-anchor="middle" class="small">Avaliar atingimento de metas por loja e para o consolidado da rede</text>
+
+  <path d="M560 555 V580" class="connector"/>
+  <rect x="280" y="585" width="560" height="95" fill="#ffffff" stroke="#cbd5e1" class="card"/>
+  <text x="560" y="618" text-anchor="middle" class="heading">4. Iniciar recursos de mensageria e renderização</text>
+  <text x="560" y="645" text-anchor="middle" class="body">Compilar templates Jinja2, autenticar SMTP (TLS) e abrir Chromium</text>
+  <text x="560" y="666" text-anchor="middle" class="small">Sessão única do Playwright (isolada em thread dedicada no Jupyter)</text>
+
+  <text x="560" y="730" text-anchor="middle" class="heading" fill="#176b48">RELATÓRIOS INDIVIDUAIS — loop por loja da rede</text>
+  <path d="M560 680 V755" class="connector"/>
+
+  <rect x="280" y="760" width="560" height="105" fill="#e8f7ef" stroke="#78c49b" class="card"/>
+  <text x="560" y="793" text-anchor="middle" class="heading">5. HTML, gráfico mensal e simulação PDF (Loja)</text>
+  <text x="560" y="820" text-anchor="middle" class="body">Renderizar HTML com CSS inline (Premailer) e gráfico PNG (Plotly)</text>
+  <text x="560" y="843" text-anchor="middle" class="small">Gerar PDF opcional em página única com cartão visual do anexo Excel</text>
+
+  <path d="M560 865 V890" class="connector"/>
+  <rect x="280" y="895" width="560" height="95" fill="#f0faf4" stroke="#78c49b" class="card"/>
+  <text x="560" y="928" text-anchor="middle" class="heading">6. Disparar e-mail aos gerentes</text>
+  <text x="560" y="955" text-anchor="middle" class="body">Empacotar MIME com gráfico embutido (CID) e planilha .xlsx anexa</text>
+  <text x="560" y="976" text-anchor="middle" class="small">Enviar via SMTP e registrar confirmação no log diário</text>
+
+  <text x="560" y="1040" text-anchor="middle" class="heading" fill="#9a5b08">RELATÓRIO CONSOLIDADO — visão executiva da rede</text>
+  <path d="M560 990 V1065" class="connector"/>
+
+  <rect x="280" y="1070" width="560" height="105" fill="#fff3df" stroke="#e6b95c" class="card"/>
+  <text x="560" y="1103" text-anchor="middle" class="heading">7. Rankings e gráficos executivos (Diretoria)</text>
+  <text x="560" y="1130" text-anchor="middle" class="body">Montar rankings diário/anual e gerar gráficos da rede e por loja</text>
+  <text x="560" y="1153" text-anchor="middle" class="small">Converter rankings em planilha Excel formatada e gerar PDF opcional</text>
+
+  <path d="M560 1175 V1200" class="connector"/>
+  <rect x="280" y="1205" width="560" height="95" fill="#fff8eb" stroke="#e6b95c" class="card"/>
+  <text x="560" y="1238" text-anchor="middle" class="heading">8. Disparar e-mail à diretoria</text>
+  <text x="560" y="1265" text-anchor="middle" class="body">Embutir os 2 gráficos via CID e anexar Ranking_Vendas_Lojas.xlsx</text>
+  <text x="560" y="1286" text-anchor="middle" class="small">Enviar via SMTP para o endereço executivo da diretoria</text>
+
+  <path d="M560 1300 V1325" class="connector"/>
+  <rect x="310" y="1330" width="500" height="95" fill="#eaf0ff" stroke="#8ba5e8" class="card"/>
+  <text x="560" y="1365" text-anchor="middle" class="heading">9. Encerramento seguro</text>
+  <text x="560" y="1393" text-anchor="middle" class="body">Fechar navegador Playwright, desconectar SMTP e encerrar logs</text>
+</svg>

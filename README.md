@@ -1,5 +1,8 @@
 # Automação de Indicadores de Desempenho — Rede de Lojas (OnePage)
 
+[![Python 3.11+](https://shields.io)](https://python.org)
+[![License: MIT](https://shields.io)](LICENSE)
+
 Rotina automatizada em Python para consolidação de vendas, apuração de metas, geração de gráficos estatísticos, simulação visual em PDF e envio diário de relatórios executivos (_OnePage_) por e-mail para gerentes de lojas e para a diretoria da rede.
 
 🔗 **[Acesse a Documentação Técnica Online (GitHub Pages)](https://arnosf.github.io/automacao-indicadores-lojas/)**
@@ -18,18 +21,22 @@ Rotina automatizada em Python para consolidação de vendas, apuração de metas
 
 ---
 
-## Visão Geral do Processo
+## Fluxo de Execução
 
-A rotina executa diariamente as seguintes etapas:
+O diagrama abaixo ilustra a arquitetura completa da rotina, desde a preparação do ambiente e ETL até a geração dos relatórios e disparos por e-mail:
 
-1. **Leitura e Higienização (ETL):** Carrega as bases brutas (`Vendas.xlsx`, `Metas.csv`, `Emails.xlsx` e `Lojas.csv`), converte valores monetários e ajusta dinamicamente a série histórica para considerar a janela móvel dos últimos 365 dias até o dia anterior (`D-1`).
-2. **Planilhas Individuais por Loja:** Gera arquivos Excel (`.xlsx`) formatados para cada loja contendo as abas `Diário` (detalhamento de vendas) e `Mensal` (resumo consolidado por mês).
-3. **Apuração de Indicadores e Metas:** Calcula faturamento, diversidade de produtos (SKUs distintos) e ticket médio — tanto do dia anterior quanto do acumulado anual — comparando o realizado com as metas de cada loja e da rede.
+![Diagrama do Fluxo de Execução](assets/diagramas/fluxo_indicadores_lojas.svg)
+
+### Etapas da Rotina
+
+1. **Preparação, Ambiente e Credenciais:** Detecta o ambiente (Jupyter Notebook ou script Python), carrega `config.toml` + flags da CLI, inicializa o log diário em `logs/<aaaa-mm-dd>-log.txt` e valida as credenciais SMTP no `.env`.
+2. **Leitura e Higienização (ETL):** Carrega as bases brutas (`Vendas.xlsx`, `Metas.csv`, `Emails.xlsx` e `Lojas.csv`), converte valores monetários e ajusta dinamicamente a série histórica para considerar a janela móvel dos últimos 365 dias até o dia anterior (`D-1`).
+3. **Planilhas Individuais e Metas:** Gera planilhas Excel (`.xlsx`) formatadas em memória (`io.BytesIO`) para cada loja com as abas `Diário` e `Mensal`, e calcula faturamento, diversidade de produtos (SKUs distintos) e ticket médio comparando o realizado com as metas das lojas e da rede.
 4. **Relatórios Visuais e Simulação em PDF:**
-   - Renderiza templates HTML responsivos via **Jinja2** e **Premailer**.
+   - Renderiza templates HTML responsivos via **Jinja2** e **Premailer** (CSS *inline*).
    - Gera gráficos em alta definição com **Plotly** (evolução mensal de vendas/volume e ranking anual horizontal das lojas).
-   - Converte cada mensagem em simulação PDF via **Playwright**.
-5. **Disparo via SMTP e Auditoria:** Envia e-mails individuais para cada gerente (com a planilha da respectiva loja em anexo) e um e-mail consolidado com rankings para a diretoria, registrando cada etapa e eventual exceção no log diário da execução.
+   - Converte cada mensagem em simulação PDF via **Playwright** (sessão única reutilizada).
+5. **Disparo via SMTP e Auditoria:** Envia e-mails individuais para cada gerente (com gráfico embutido via `CID` e a planilha da respectiva loja em anexo) e um e-mail consolidado com rankings para a diretoria, encerrando conexões e manipuladores de log com segurança.
 
 ---
 
@@ -63,6 +70,8 @@ A pasta `samples/` contém exemplos reais das saídas geradas automaticamente pe
 automacao-indicadores-lojas/
 │
 ├── assets/                                  # Recursos estáticos do projeto
+│   ├── diagramas/                           # Diagramas visuais da arquitetura e fluxo
+│   │   └── fluxo_indicadores_lojas.svg      # Diagrama do fluxo de execução da rotina
 │   └── templates/                           # Modelos HTML de mensagens de e-mail
 │       ├── template_email_diretoria.html    # Modelo de e-mail consolidado para a diretoria
 │       └── template_email_lojas.html        # Modelo de e-mail individual para as lojas
